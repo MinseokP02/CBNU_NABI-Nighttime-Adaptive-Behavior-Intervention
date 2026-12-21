@@ -485,6 +485,9 @@
     <string name="sign_up">"회원가입"</string>
     <string name="sign_up_only">"회원가입할 때만"</string>
     <string name="sign_up_with_this_result">"이 결과로 가입하기"</string>
+    <string name="start_demo">"데모로 시작"</string>
+    <string name="demo_hint">"발표용: 데모 계정을 새로 만들고 14일치 수면 기록을 넣어 바로 시작해요."</string>
+    <string name="preparing_demo">"데모 준비 중…"</string>
     <string name="signing_up">"가입 중…"</string>
     <string name="skip">"건너뛰기"</string>
     <string name="sleep_activity_reminders">"수면 및 활동 안내"</string>

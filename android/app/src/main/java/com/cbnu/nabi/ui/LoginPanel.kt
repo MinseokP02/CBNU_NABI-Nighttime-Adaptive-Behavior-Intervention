@@ -53,6 +53,8 @@ class LoginPanel(private val activity: MainActivity, private val onLoggedIn: () 
         })
         authStatus = page.text("", 13f)
         page.buttonRow(tr(R.string.log_in) to ::login, tr(R.string.sign_up) to ::register)
+        page.text(tr(R.string.demo_hint), 12f, 0.7f)
+        page.buttonRow(tr(R.string.start_demo) to ::startDemo)
 
         view = activity.scrollPage(page)
         DemoMode.prefillLogin(activity, emailInput, pwInput)
@@ -90,13 +92,34 @@ class LoginPanel(private val activity: MainActivity, private val onLoggedIn: () 
         activity.bg({
             activity.api.register(email, pw, score, catName)
             activity.api.login(email, pw)
-            DemoMode.seedAfterRegister(activity.api) // debug demo only; no-op otherwise
+            DemoMode.seedAfterRegister(activity.api) // only while the demo is on
         }) { r ->
             r.onSuccess {
                 // Shown in 마이페이지 until the app can read GET /users/me (isi_score).
                 ProfileStore.rememberIsi(activity, email, score)
                 done()
             }.onFailure { authStatus.text = it.friendly() }
+        }
+    }
+
+    /** A fresh demo account with 14 demo nights, then the scripted demo (see [DemoMode]). */
+    private fun startDemo() {
+        val email = DemoMode.newEmail()
+        val score = 15
+        authStatus.text = tr(R.string.preparing_demo)
+        activity.bg({
+            DemoMode.start(activity)
+            activity.api.register(email, DemoMode.PASSWORD, score, tr(R.string.nabi))
+            activity.api.login(email, DemoMode.PASSWORD)
+            DemoMode.seedAfterRegister(activity.api)
+        }) { r ->
+            r.onSuccess {
+                ProfileStore.rememberIsi(activity, email, score)
+                done()
+            }.onFailure {
+                DemoMode.stop(activity)
+                authStatus.text = it.friendly()
+            }
         }
     }
 

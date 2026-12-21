@@ -64,7 +64,7 @@ class MainActivity : Activity() {
         lockPortraitOnPhones()
         CatPresence.install(application)
         current = java.lang.ref.WeakReference(this)
-        DemoMode.init(this, intent) // debug builds only
+        DemoMode.init(this, intent)
         prefs = Prefs(this)
         api = ApiClient(prefs)
         currentTab = savedInstanceState?.getString(KEY_TAB)
@@ -355,11 +355,12 @@ class MainActivity : Activity() {
         NabiAlarms.reschedule(this)
         render()
         homePanel?.refresh()
-        DemoMode.bringCatIntoRoom(this) // debug demo only
+        DemoMode.bringCatIntoRoom(this) // demo only
     }
 
     private fun logout() {
         prefs.logout()
+        DemoMode.stop(this)
         showLogin()
     }
 

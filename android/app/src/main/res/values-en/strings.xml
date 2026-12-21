@@ -485,6 +485,9 @@
     <string name="sign_up">"Sign up"</string>
     <string name="sign_up_only">"Sign-up only"</string>
     <string name="sign_up_with_this_result">"Sign up with this result"</string>
+    <string name="start_demo">"Start demo"</string>
+    <string name="demo_hint">"For presentations: makes a new demo account with 14 nights of sleep records."</string>
+    <string name="preparing_demo">"Preparing the demo…"</string>
     <string name="signing_up">"Signing up…"</string>
     <string name="skip">"Skip"</string>
     <string name="sleep_activity_reminders">"Sleep &amp; activity reminders"</string>

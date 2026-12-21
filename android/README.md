@@ -73,6 +73,14 @@ git push origin v0.2.0
 - 서명: 저장소 secret `NABI_KEYSTORE_BASE64`·`NABI_KEYSTORE_PASSWORD`·`NABI_KEY_ALIAS`·`NABI_KEY_PASSWORD`가 있으면 그 키로, 없으면 빌드마다 새 debug 키로 서명합니다 (이 경우 새 버전을 설치하기 전에 이전 앱을 지워야 함).
 - 로컬 빌드: `cd android; ./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`. JDK 17 또는 21 필요.
 
+### 시연 (데모로 시작)
+
+로그인 화면의 **데모로 시작**을 누르면 새 데모 계정(`nabiMMddHHmmss@demo.app`)을 만들고 14일치 데모 수면·습관 기록을 넣은 뒤 바로 홈으로 들어갑니다 (서버가 없으면 폰에 저장). 데모 중에는 (`ui/DemoMode.kt`)
+- 자동 추천 팝업 대신, 수면 일기 탭을 보고 홈으로 돌아오면 "조명 낮추기" 제안이 뜹니다.
+- 그 미션을 완료하고 앱을 나가면 몇 초 뒤 취침 준비 알림과 화면 어둡게 하기가 시작됩니다.
+- 로그아웃하면 데모가 꺼집니다. 다시 시연할 때는 로그아웃 후 **데모로 시작**을 또 누르면 처음 상태로 시작합니다.
+- debug 빌드에서는 `adb shell am start -n com.cbnu.nabi/.ui.MainActivity --ez demo_video true`로도 켤 수 있습니다.
+
 ### 언어
 
 화면 문구는 `res/values/strings.xml`(한국어, 기본)과 `res/values-en/strings.xml`(영어)에 있고, 기기 언어(또는 Android 13+의 앱별 언어 설정)에 따라 바뀝니다. 코드에서는 `tr(R.string.키, 값…)`으로 씁니다 (`NabiApp.kt`). 새 문구를 추가할 때는 두 파일에 같은 키로 넣으세요.

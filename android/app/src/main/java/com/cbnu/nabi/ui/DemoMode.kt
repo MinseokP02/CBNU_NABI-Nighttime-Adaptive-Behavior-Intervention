@@ -14,18 +14,18 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /**
- * Scripted demo for recording the promo video. DEBUG BUILDS ONLY, and only after it is switched on with
+ * Scripted demo for presentations and the promo video. Switched on by the "데모로 시작" button on the
+ * login screen (any build), or in debug builds with
  *
  *     adb shell am start -n com.cbnu.nabi/.ui.MainActivity --ez demo_video true
  *
- * (`--ez demo_video false` turns it off). While on:
+ * (`--ez demo_video false` turns it off; logging out also turns it off). While on:
  * - the login form is pre-filled with a fresh demo account,
- * - signing up stores 14 demo nights (sleep + habits) in the DB through the normal API,
+ * - signing up stores 14 demo nights (sleep + habits) through the normal API (server or phone),
  * - the server's automatic recommendation popup is held back; instead, coming back to 홈 after the
  *   diary shows a fixed "조명 낮추기" proposal,
  * - after completing that mission, leaving the app (e.g. to watch YouTube) triggers the bedtime
  *   wind-down a few seconds later: a 나비 notification, then the screen dims over the other app.
- * Release builds ignore all of this.
  */
 object DemoMode {
     private const val PREFS = "nabi_demo"
@@ -34,7 +34,7 @@ object DemoMode {
     const val PROPOSAL_ID = "demo-dim-lights"
     const val PASSWORD = "nabi-demo-2026"
 
-    /** Read once per process (see [init]); never true in release builds. */
+    /** Read once per process (see [init]), or set by [start]. */
     var active = false
         private set
 
@@ -48,9 +48,8 @@ object DemoMode {
     const val WIND_DOWN_DELAY_MS = 2_500L
 
     fun init(context: Context, intent: Intent?) {
-        if (!BuildConfig.DEBUG) return
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (intent?.hasExtra(EXTRA) == true) sp.edit().putBoolean(K_ON, intent.getBooleanExtra(EXTRA, false)).commit()
+        if (BuildConfig.DEBUG && intent?.hasExtra(EXTRA) == true) sp.edit().putBoolean(K_ON, intent.getBooleanExtra(EXTRA, false)).commit()
         active = sp.getBoolean(K_ON, false)
         diaryVisited = false; proposalShown = false; windDownArmed = false
         // Switching the demo on also lets 나비 out onto the phone's home screen (overlay cat), so the
@@ -61,6 +60,21 @@ object DemoMode {
         }
     }
 
+    /** "데모로 시작" on the login screen: turns the demo on until logout. */
+    fun start(context: Context) = set(context, true)
+
+    fun stop(context: Context) = set(context, false)
+
+    private fun set(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(K_ON, on).commit()
+        active = on
+        diaryVisited = false; proposalShown = false; windDownArmed = false
+    }
+
+    /** A new demo account each time, so every run starts from the same 14 nights. */
+    fun newEmail(): String =
+        "nabi" + java.time.format.DateTimeFormatter.ofPattern("MMddHHmmss").format(java.time.LocalDateTime.now()) + "@demo.app"
+
     /** After sign-up: the overlay cat follows the user into the app and appears in the room. */
     fun bringCatIntoRoom(activity: MainActivity) {
         if (!active) return
@@ -69,8 +83,7 @@ object DemoMode {
 
     fun prefillLogin(context: Context, email: EditText, password: EditText) {
         if (!active) return
-        val stamp = java.time.format.DateTimeFormatter.ofPattern("MMddHHmmss").format(java.time.LocalDateTime.now())
-        email.setText("nabi$stamp@demo.app")
+        email.setText(newEmail())
         password.setText(PASSWORD)
     }
 
