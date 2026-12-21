@@ -1,6 +1,7 @@
 # Builds the Android APK and attaches it to a GitHub Release.
 #
 # - Push a tag like `v0.2.0`  -> builds and publishes Release "NABI v0.2.0" with NABI-v0.2.0.apk
+#   (separate from the debug demo APK workflow android-apk.yml, which uses `android-v*` tags)
 # - Run it by hand (Actions tab -> "Android APK" -> Run workflow) -> builds the APK as a workflow artifact only
 #
 # The APK talks to the server in the NABI_BASE_URL repository variable (HTTPS) when it is set and
@@ -32,9 +33,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
 
-      - uses: android-actions/setup-android@v3
+      # The Android SDK is preinstalled on GitHub's Ubuntu runners (ANDROID_HOME).
+      - uses: gradle/actions/setup-gradle@v4
 
       - name: Version from the tag
         run: |
