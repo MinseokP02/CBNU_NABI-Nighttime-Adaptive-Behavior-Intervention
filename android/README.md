@@ -48,6 +48,9 @@ HTTP(비암호화) 연결은 **debug 빌드에서만** 허용됩니다 (`app/src
 | 미션 완료 | 완료 메시지를 말하고 기뻐함 (`HAPPY`) |
 | 서버 `/cat/state` (5분마다) | `HAPPY` 미션 완료 직후 · `SLEEP` 밤 0~6시엔 주로 잠 · `COMFORT` 수면 위험이 높으면 화면 가운데 근처에 앉아 다독임 |
 | 위기 응답 (`safety_status=CRISIS`) | 장난스러운 동작 없이 `COMFORT`로만 반응 |
+| **밤늦게 휴대폰을 켬** (23~4시, 또는 저녁 취침 목표 시각 이후) | 홈 화면에 앉아 "벌써 이렇게 늦었다냥… 무슨 일 있어?" 말풍선 (30분에 한 번, `pet/LateNight.kt`). 말풍선이 떠 있는 동안 나비를 **누르면** 같은 질문으로 대화 화면이 열림 |
+
+밤늦은 질문 테스트 (debug 빌드, 나비 화면 상주 중): `adb shell am broadcast -n com.cbnu.nabi/.debug.AskLateNightReceiver` (시간과 관계없이 바로 질문)
 
 `cat_action` 값(`IDLE`, `SIT`, `WALK`, `SLEEP`, `HAPPY`, `COMFORT`)은 `backend/app/schemas/chat.py`와 `llm-server/app/schemas.py`의 enum과 같습니다.
 

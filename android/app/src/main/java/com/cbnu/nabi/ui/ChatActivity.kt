@@ -48,12 +48,14 @@ class ChatActivity : Activity() {
     private var closing = false
     /** Opened from the tutorial (꾹 누르기): show the chat, but nothing can be typed or sent. */
     private var preview = false
+    private var lateNight = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         api = ApiClient(prefs)
         preview = intent.getBooleanExtra(EXTRA_PREVIEW, false)
+        lateNight = intent.getBooleanExtra(EXTRA_LATE_NIGHT, false)
         if (!prefs.loggedIn) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
@@ -282,15 +284,24 @@ class ChatActivity : Activity() {
 
     // ---------------- conversation (unchanged behaviour) ----------------
     private fun loadHistory() {
+        // Late-night question (see pet/LateNight): 나비 picks up from the question it asked on the
+        // home screen, after any earlier messages. App-side opener only, like the greetings.
+        val lateLine = if (lateNight) tr(R.string.it_s_so_late_what_s_keeping_you_up) else null
         if (prefs.conversationId == null) {
-            addBubble(tr(R.string.meow_how_was_your_day_tell), fromUser = false, time = now())
+            addBubble(lateLine ?: tr(R.string.meow_how_was_your_day_tell), fromUser = false, time = now())
             return
         }
         bg({ api.chatHistory() }) { r ->
             r.onSuccess { msgs ->
-                if (msgs.isEmpty()) addBubble(tr(R.string.meow_how_was_your_day), fromUser = false, time = now())
                 for (m in msgs) addBubble(m.content, m.fromUser, crisis = isCrisis(m))
-            }.onFailure { addSystem(it.friendly()) }
+                when {
+                    lateLine != null -> addBubble(lateLine, fromUser = false, time = now())
+                    msgs.isEmpty() -> addBubble(tr(R.string.meow_how_was_your_day), fromUser = false, time = now())
+                }
+            }.onFailure {
+                addSystem(it.friendly())
+                if (lateLine != null) addBubble(lateLine, fromUser = false, time = now())
+            }
         }
     }
 
@@ -389,5 +400,7 @@ class ChatActivity : Activity() {
     companion object {
         /** Tutorial preview: the panel opens as usual, but typing and sending are turned off. */
         const val EXTRA_PREVIEW = "chat_preview"
+        /** Opened by tapping 나비's late-night question: 나비 opens the chat with that question. */
+        const val EXTRA_LATE_NIGHT = "chat_late_night"
     }
 }

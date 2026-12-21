@@ -107,6 +107,8 @@ class CatView(
     private companion object {
         const val BUBBLE_MAX_LINES = 5
         const val LONG_PRESS_SEC = 0.7f
+        /** How long the late-night question stays up (and 나비 stays sitting) waiting for a tap. */
+        const val LATE_ASK_SEC = 30f
         const val TAIL_N = 12
         const val HEAD_RX = 31f
         const val HEAD_RY = 29f
@@ -225,6 +227,8 @@ class CatView(
     private var bubbleLines: List<String> = emptyList()
     private var bubbleLife = 0f
     private var bubbleMax = 1f
+    /** The late-night question is showing; see [askLateNight]. */
+    private var lateAsk = false
     private val parts = ArrayList<Part>()
     private val tailPts = FloatArray((TAIL_N + 1) * 2)
 
@@ -341,6 +345,16 @@ class CatView(
 
     /** Speech bubble only, without changing what the cat is doing. */
     fun speak(line: String) = say(line, readTime(line))
+
+    /**
+     * Late at night ([LateNight]): 나비 sits and asks what's keeping the user up. While the bubble
+     * is showing, a tap on 나비 opens the chat on that question instead of the usual petting.
+     */
+    fun askLateNight(line: String) {
+        lateAsk = true
+        set(St.SIT, LATE_ASK_SEC)
+        say(line, LATE_ASK_SEC)
+    }
 
     private fun readTime(txt: String) = (1.6f + txt.length * 0.09f).coerceIn(1.6f, 10f)
 
@@ -557,6 +571,7 @@ class CatView(
             bubbleLife -= dt
             if (bubbleLife <= 0) bubbleTxt = null
         }
+        if (lateAsk && bubbleTxt == null) lateAsk = false // question bubble gone: taps pet again
 
         saveT -= dt
         if (saveT < 0) {
@@ -595,6 +610,13 @@ class CatView(
     fun handleTouch(action: Int, x: Float, y: Float) {
         when (action) {
             MotionEvent.ACTION_DOWN -> {
+                if (lateAsk && st != St.FLEE && hit(x, y) != null) {
+                    // Answering the late-night question: straight into the chat.
+                    lateAsk = false
+                    bubbleTxt = null
+                    host.openChat(lateNight = true)
+                    return
+                }
                 ptrDown = true
                 ptrLastX = x
                 ptrLastY = y

@@ -6,9 +6,12 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.KeyguardManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.PixelFormat
@@ -36,6 +39,7 @@ import com.cbnu.nabi.ui.ChatActivity
 import com.cbnu.nabi.ui.MainActivity
 import com.cbnu.nabi.ui.MissionProposal
 import com.cbnu.nabi.ui.MissionProposalStore
+import com.cbnu.nabi.ui.ProfileStore
 import com.cbnu.nabi.ui.MissionProposals
 import com.cbnu.nabi.ui.ProposalKind
 import com.cbnu.nabi.ui.ProposalResponse
@@ -46,7 +50,8 @@ interface PetHost {
     fun place(dispX: Int, dispY: Int, tx: Int, ty: Int, tw: Int, th: Int)
     fun buzz(kind: Int)
     fun screenSize(): Point
-    fun openChat()
+    /** [lateNight]: opened by answering 나비's late-night question ([LateNight]). */
+    fun openChat(lateNight: Boolean = false)
 }
 
 /**
@@ -68,6 +73,9 @@ class PetService : Service(), PetHost {
         const val ACTION_CAT = "com.cbnu.nabi.CAT"
         const val ACTION_SYNC = "com.cbnu.nabi.SYNC"
         const val ACTION_SUGGEST_WALK = "com.cbnu.nabi.SUGGEST_WALK"
+        const val ACTION_ASK_LATE_NIGHT = "com.cbnu.nabi.ASK_LATE_NIGHT"
+        /** Delay after the screen comes on, so the question appears once the home screen is visible. */
+        private const val LATE_ASK_DELAY_MS = 1_200L
         /** Server recommendation check for a walk: at most this often, only in [WALK_HOURS], once a day. */
         private const val WALK_CHECK_MS = 30 * 60 * 1000L
         private val WALK_HOURS = 10..19
@@ -104,6 +112,12 @@ class PetService : Service(), PetHost {
         fun suggestWalk(context: Context) {
             if (!isRunning) return
             context.startService(Intent(context, PetService::class.java).setAction(ACTION_SUGGEST_WALK))
+        }
+
+        /** Ask the late-night question right now, whatever the time (debug trigger). No-op while hidden. */
+        fun askLateNight(context: Context) {
+            if (!isRunning) return
+            context.startService(Intent(context, PetService::class.java).setAction(ACTION_ASK_LATE_NIGHT))
         }
 
         /** Re-read /cat/state now (e.g. after login or finishing a mission). */
@@ -206,6 +220,37 @@ class PetService : Service(), PetHost {
         ).also { it.show() }
     }
 
+    // ---- late-night question (phone turned on late at night) ----
+    private var lastLateAsk = 0L
+    private var screenReceiverOn = false
+    private val askLateNow = Runnable { maybeAskLateNight(force = false) }
+
+    /**
+     * Screen on (no lock screen) or unlocked: if it is late ([LateNight]), 나비 asks what's keeping
+     * the user up. With a lock screen we wait for USER_PRESENT, since the overlay isn't shown over it.
+     */
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+            if (intent.action == Intent.ACTION_SCREEN_ON && locked) return
+            main.removeCallbacks(askLateNow)
+            main.postDelayed(askLateNow, LATE_ASK_DELAY_MS)
+        }
+    }
+
+    private fun maybeAskLateNight(force: Boolean) {
+        val view = cat ?: return
+        if (!prefs.loggedIn || hiddenInApp) return
+        val now = System.currentTimeMillis()
+        if (!force) {
+            if (now - lastLateAsk < LateNight.COOLDOWN_MS) return
+            val goal = LateNight.parseGoal(ProfileStore(this, prefs.email).goalBedtime)
+            if (!LateNight.isLate(java.time.LocalTime.now(), goal)) return
+        }
+        lastLateAsk = now
+        view.askLateNight(tr(R.string.it_s_so_late_what_s_keeping_you_up))
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     @Suppress("DEPRECATION")
@@ -224,6 +269,11 @@ class PetService : Service(), PetHost {
 
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
         addWindows()
+        registerReceiver(screenReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        })
+        screenReceiverOn = true
         instance = this
         isRunning = true
         main.postDelayed(poll, 1500) // first sync shortly after the cat appears
@@ -238,6 +288,7 @@ class PetService : Service(), PetHost {
             }
             ACTION_SYNC -> { lastServerAction = null; syncCatState() }
             ACTION_SUGGEST_WALK -> showWalkSuggestion()
+            ACTION_ASK_LATE_NIGHT -> maybeAskLateNight(force = true)
             else -> cat?.callOver()
         }
         return START_STICKY
@@ -252,6 +303,8 @@ class PetService : Service(), PetHost {
         isRunning = false
         if (instance === this) instance = null
         main.removeCallbacksAndMessages(null)
+        if (screenReceiverOn) runCatching { unregisterReceiver(screenReceiver) }
+        screenReceiverOn = false
         io.shutdownNow()
         walkCard?.dismiss()
         cat?.let { runCatching { wm.removeView(it) } }
@@ -372,9 +425,11 @@ class PetService : Service(), PetHost {
         }
 
     /** Long-press on the cat. Apps holding the overlay permission may start activities from the background. */
-    override fun openChat() {
+    override fun openChat(lateNight: Boolean) {
         val target = if (prefs.loggedIn) ChatActivity::class.java else MainActivity::class.java
-        startActivity(Intent(this, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        startActivity(Intent(this, target)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(ChatActivity.EXTRA_LATE_NIGHT, lateNight))
     }
 
     // ---- foreground notification ----

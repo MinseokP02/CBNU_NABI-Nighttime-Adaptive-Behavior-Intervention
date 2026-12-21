@@ -217,6 +217,7 @@
     <string name="it_s_kept_on_this_device">"이 기기에 보관해 두었다가 서버에 연결되면 자동으로 올릴게요.\n(%1$s)"</string>
     <string name="it_s_okay_log_it_and">"괜찮아, 기록하고 다시 해보자냥"</string>
     <string name="it_s_past_bedtime_how_about">"잘 시간이 지났어요.\n휴대폰을 내려놓고 눈을 감아 볼까요?"</string>
+    <string name="it_s_so_late_what_s_keeping_you_up">"벌써 이렇게 늦었다냥…\n잠이 안 와? 무슨 일 있어?"</string>
     <string name="it_was_trap_meow">"함정이었다냥!"</string>
     <string name="just_this_once_meow">"이번만이다냥…"</string>
     <string name="keep_nabi_on_screen">"나비 화면 상주"</string>

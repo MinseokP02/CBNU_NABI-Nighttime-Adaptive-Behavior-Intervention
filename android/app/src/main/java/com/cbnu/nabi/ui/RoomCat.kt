@@ -108,8 +108,9 @@ class RoomCat(private val activity: Activity, private val floor: FrameLayout) : 
 
     override fun screenSize(): Point = Point(floor.width, floor.height)
 
-    override fun openChat() {
+    override fun openChat(lateNight: Boolean) {
         activity.startActivity(Intent(activity, ChatActivity::class.java)
-            .putExtra(ChatActivity.EXTRA_PREVIEW, NabiTutorial.chatPreview))
+            .putExtra(ChatActivity.EXTRA_PREVIEW, NabiTutorial.chatPreview)
+            .putExtra(ChatActivity.EXTRA_LATE_NIGHT, lateNight))
     }
 }

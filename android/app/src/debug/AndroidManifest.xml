@@ -12,5 +12,8 @@
         <receiver
             android:name="com.cbnu.nabi.debug.SuggestWalkReceiver"
             android:exported="true" />
+        <receiver
+            android:name="com.cbnu.nabi.debug.AskLateNightReceiver"
+            android:exported="true" />
     </application>
 </manifest>

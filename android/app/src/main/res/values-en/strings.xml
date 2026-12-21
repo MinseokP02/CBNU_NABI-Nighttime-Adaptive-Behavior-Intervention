@@ -217,6 +217,7 @@
     <string name="it_s_kept_on_this_device">"It's kept on this device and will be uploaded automatically once the server is reachable.\n(%1$s)"</string>
     <string name="it_s_okay_log_it_and">"It's okay, log it and try again, meow"</string>
     <string name="it_s_past_bedtime_how_about">"It's past bedtime.\nHow about putting your phone down and closing your eyes?"</string>
+    <string name="it_s_so_late_what_s_keeping_you_up">"It's so late, meow…\nCan't sleep? What's keeping you up?"</string>
     <string name="it_was_trap_meow">"It was a trap, meow!"</string>
     <string name="just_this_once_meow">"Just this once, meow…"</string>
     <string name="keep_nabi_on_screen">"Keep Nabi on screen"</string>
