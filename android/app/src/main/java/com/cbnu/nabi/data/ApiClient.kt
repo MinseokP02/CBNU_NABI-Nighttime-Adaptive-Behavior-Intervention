@@ -3,6 +3,8 @@ package com.cbnu.nabi.data
 
 import com.cbnu.nabi.R
 import com.cbnu.nabi.tr
+import com.cbnu.nabi.data.local.LocalBackend
+import com.cbnu.nabi.data.local.LocalError
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -21,8 +23,13 @@ class ApiException(val status: Int, val code: String, message: String) : Excepti
  * Blocking HTTP client for the NABI backend (`/api/v1`). Call it from a background thread
  * (see [com.cbnu.nabi.ui.bg]). The Android app only talks to the backend; the LLM server is
  * internal and reached through `/chat/messages` and mission completion.
+ *
+ * When the backend cannot be reached, every call is answered on the phone instead
+ * ([LocalBackend]: the same rule engine in Kotlin + an optional on-device LLM).
  */
 class ApiClient(private val prefs: Prefs) {
+
+    private val local = LocalBackend(com.cbnu.nabi.NabiApp.appContext)
 
     // ---------- auth (API-01, 02) ----------
     fun register(email: String, password: String, isiScore: Int, catName: String) {
@@ -164,15 +171,44 @@ class ApiClient(private val prefs: Prefs) {
         Recommendation.from(JSONObject(request("GET", "/interventions/recommendations?include_explanation=$includeExplanation")))
 
     // ---------- transport ----------
+    /**
+     * Server first; if it cannot be reached (no server configured, connection refused, timeout),
+     * the same route is answered on the phone by [LocalBackend]. HTTP errors from a running
+     * server are never replaced. Sessions that logged in on the phone stay on the phone.
+     */
     private fun request(method: String, path: String, body: JSONObject? = null, auth: Boolean = true): String {
-        val conn = try {
-            URL(prefs.baseUrl + API_PREFIX + path).openConnection() as HttpURLConnection
+        val localSession = prefs.token?.startsWith(LocalBackend.LOCAL_TOKEN_PREFIX) == true
+        if ((auth && localSession) || !serverConfigured() || System.currentTimeMillis() < offlineUntil) return local(method, path, body)
+        return try {
+            server(method, path, body, auth).also { mirror(method, path, body) }
         } catch (e: IOException) {
-            throw ApiException(0, "BAD_URL", tr(R.string.check_server_address, prefs.baseUrl))
+            offlineUntil = System.currentTimeMillis() + OFFLINE_RETRY_MS
+            local(method, path, body)
         }
+    }
+
+    private fun serverConfigured() = prefs.baseUrl.isNotBlank()
+
+    private fun local(method: String, path: String, body: JSONObject?): String = try {
+        local.handle(method, path, body, prefs.email)
+    } catch (e: LocalError) {
+        throw parseError(e.status, e.body())
+    } catch (e: ApiException) {
+        throw e
+    } catch (e: Exception) {
+        throw ApiException(0, "OFFLINE", tr(R.string.can_t_reach_server, prefs.baseUrl))
+    }
+
+    private fun mirror(method: String, path: String, body: JSONObject?) {
+        if (method == "POST") local.mirror(path, body, prefs.email)
+    }
+
+    /** One HTTP call; [IOException] means the server could not be reached. */
+    private fun server(method: String, path: String, body: JSONObject?, auth: Boolean): String {
+        val conn = URL(prefs.baseUrl + API_PREFIX + path).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = method
-            conn.connectTimeout = 8_000
+            conn.connectTimeout = 4_000
             conn.readTimeout = 25_000 // backend waits up to LLM_TIMEOUT_SECONDS (12s) for the LLM
             conn.setRequestProperty("Accept", "application/json")
             // The server answers user-facing text (catalog, fallback, LLM replies) in the app's language.
@@ -192,8 +228,6 @@ class ApiClient(private val prefs: Prefs) {
                 throw parseError(status, text)
             }
             return text
-        } catch (e: IOException) {
-            throw ApiException(0, "NETWORK_ERROR", tr(R.string.can_t_reach_server, prefs.baseUrl))
         } finally {
             conn.disconnect()
         }
@@ -225,5 +259,11 @@ class ApiClient(private val prefs: Prefs) {
 
     companion object {
         const val API_PREFIX = "/api/v1"
+        /** After a failed connection, go straight to the phone for this long (no 4 s wait per call). */
+        private const val OFFLINE_RETRY_MS = 30_000L
+        @Volatile private var offlineUntil = 0L
+
+        /** Lets the next call try the server again at once (e.g. the user pulled to refresh). */
+        fun retryServer() { offlineUntil = 0L }
     }
 }

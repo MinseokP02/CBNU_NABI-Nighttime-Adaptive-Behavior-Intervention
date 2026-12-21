@@ -1,0 +1,83 @@
+# Builds the Android APK and attaches it to a GitHub Release.
+#
+# - Push a tag like `v0.2.0`  -> builds and publishes Release "NABI v0.2.0" with NABI-v0.2.0.apk
+# - Run it by hand (Actions tab -> "Android APK" -> Run workflow) -> builds the APK as a workflow artifact only
+#
+# The APK talks to the server in the NABI_BASE_URL repository variable (HTTPS) when it is set and
+# reachable; otherwise everything runs on the phone (rule engine + optional on-device LLM).
+# Signing: set the secrets NABI_KEYSTORE_BASE64, NABI_KEYSTORE_PASSWORD, NABI_KEY_ALIAS and
+# NABI_KEY_PASSWORD to sign with your own key (needed so updates install over older versions).
+# Without them the APK is signed with a throwaway debug key: fine for demos, but each build has a
+# different key, so uninstall the old app before installing a new build.
+name: Android APK
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Version from the tag
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-dev.${GITHUB_RUN_NUMBER}"; fi
+          echo "NABI_VERSION_NAME=$v" >> "$GITHUB_ENV"
+          echo "NABI_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Release keystore (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.NABI_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "NABI_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "No release keystore: signing with the debug key."
+          fi
+
+      - name: Build release APK
+        env:
+          NABI_BASE_URL: ${{ vars.NABI_BASE_URL }}
+          NABI_KEYSTORE_PASSWORD: ${{ secrets.NABI_KEYSTORE_PASSWORD }}
+          NABI_KEY_ALIAS: ${{ secrets.NABI_KEY_ALIAS }}
+          NABI_KEY_PASSWORD: ${{ secrets.NABI_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/NABI-v${NABI_VERSION_NAME}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NABI-v${{ env.NABI_VERSION_NAME }}
+          path: ${{ runner.temp }}/NABI-v${{ env.NABI_VERSION_NAME }}.apk
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: NABI ${{ github.ref_name }}
+          files: ${{ runner.temp }}/NABI-v${{ env.NABI_VERSION_NAME }}.apk
+          body: |
+            Android 앱 APK입니다. 휴대폰에서 받아 설치하세요 (출처를 알 수 없는 앱 설치 허용 필요).
+
+            - 서버 없이도 동작합니다: 수면 분석·중재 추천·미션·대화가 폰 안의 규칙 엔진으로 처리됩니다.
+            - 나비의 대화를 더 자연스럽게 하려면 앱의 마이페이지 › 기기 내 AI에서 모델(약 2.5GB, Wi-Fi 권장)을 받으세요.
+            - 서버가 연결되어 있으면 서버를 먼저 쓰고, 연결되지 않을 때만 폰에서 대신 답합니다.

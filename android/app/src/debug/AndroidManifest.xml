@@ -15,5 +15,8 @@
         <receiver
             android:name="com.cbnu.nabi.debug.AskLateNightReceiver"
             android:exported="true" />
+        <receiver
+            android:name="com.cbnu.nabi.debug.OfflineSelfTestReceiver"
+            android:exported="true" />
     </application>
 </manifest>

@@ -20,6 +20,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.cbnu.nabi.R
 import com.cbnu.nabi.alarm.NabiAlarms
+import com.cbnu.nabi.data.local.LocalLlm
 import com.cbnu.nabi.pet.PetService
 import java.time.LocalTime
 
@@ -252,8 +253,35 @@ class ProfilePanel(private val activity: MainActivity, private val onLogout: () 
             settingRow(R.drawable.ic_shield, tr(R.string.data_access), tr(R.string.check_health_activity_and_usage_permissions), chevron()) { openPermissions() },
             settingRow(R.drawable.ic_bell, tr(R.string.notifications), tr(R.string.set_sleep_and_activity_reminders), chevron()) { show(Page.NOTIFICATIONS) },
             settingRow(R.drawable.ic_help, tr(R.string.help), tr(R.string.watch_nabi_tutorial_again), chevron()) { activity.startTutorial() },
+            onDeviceAiRow(),
         ), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = activity.dp(10) })
         col.add(settings)
+    }
+
+    /** 기기 내 AI: the on-device model used only when the server can't be reached (data/local/LocalLlm). */
+    private fun onDeviceAiRow(): View {
+        val status = LocalLlm.status(activity)
+        val sub = when (status) {
+            LocalLlm.Status.NotDownloaded -> tr(R.string.on_device_ai_not_downloaded)
+            is LocalLlm.Status.Downloading -> tr(R.string.on_device_ai_downloading, (status.done * 100 / status.total).toInt())
+            LocalLlm.Status.Ready -> tr(R.string.on_device_ai_ready)
+            LocalLlm.Status.Failed -> tr(R.string.on_device_ai_failed)
+        }
+        return settingRow(R.drawable.ic_cat_silhouette, tr(R.string.on_device_ai), sub, chevron()) {
+            when (LocalLlm.status(activity)) {
+                LocalLlm.Status.Ready -> Modals.info(activity, R.drawable.ic_info, tr(R.string.on_device_ai),
+                    tr(R.string.on_device_ai_ready_body), tr(R.string.delete) to { LocalLlm.delete(activity); update() })
+                is LocalLlm.Status.Downloading -> {
+                    val st = LocalLlm.status(activity) as? LocalLlm.Status.Downloading
+                    val pct = st?.let { (it.done * 100 / it.total).toInt() } ?: 0
+                    Modals.info(activity, R.drawable.ic_info, tr(R.string.on_device_ai), tr(R.string.on_device_ai_downloading, pct),
+                        tr(R.string.cancel) to { LocalLlm.delete(activity); update() })
+                    update()
+                }
+                else -> Modals.info(activity, R.drawable.ic_info, tr(R.string.on_device_ai),
+                    tr(R.string.on_device_ai_download_body), tr(R.string.download) to { LocalLlm.startDownload(activity); update() })
+            }
+        }
     }
 
     private fun goalBox(iconRes: Int, iconColor: Int, name: String, value: String?) = LinearLayout(activity).apply {

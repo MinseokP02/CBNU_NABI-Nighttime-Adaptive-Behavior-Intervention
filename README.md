@@ -6,6 +6,11 @@ NABI (Nighttime Adaptive Behavioral Intervention)의 FastAPI/PostgreSQL 백엔�
 - LLM 서버: [`llm-server/README.md`](llm-server/README.md)
 - Android 앱 (Kotlin, 화면 위 고양이): [`android/README.md`](android/README.md)
 
+## 서버 없이 앱만 쓰기
+
+- GitHub **Releases**에서 APK(`NABI-vX.Y.Z.apk`)를 받아 폰에 설치하면 서버 없이 동작합니다. 서버에 연결되지 않을 때는 수면 분석·중재 추천·미션·대화를 폰 안의 규칙 엔진(백엔드와 같은 규칙)과 선택형 기기 내 AI(Gemma 4 E2B, 약 2.5GB)가 대신 처리합니다.
+- 자세한 내용: [`android/README.md`](android/README.md) › 서버가 없을 때 / APK 받기
+
 ## 이 PC에서 서버 실행 (Windows)
 
 1. [Docker Desktop](https://www.docker.com/products/docker-desktop/)을 설치하고 실행합니다 (처음 설치 시 WSL 2 설치·재부팅이 필요할 수 있음).
@@ -35,6 +40,7 @@ NABI (Nighttime Adaptive Behavioral Intervention)의 FastAPI/PostgreSQL 백엔�
 │   ├── alembic/
 │   ├── app/
 │   └── tests/
+├── .github/workflows/android-release.yml  (v* 태그 → APK 빌드 후 GitHub Release에 첨부)
 ├── android/      (Kotlin Android 앱 — Android Studio에서 이 폴더를 엽니다)
 ├── llm-server/
 │   ├── Dockerfile

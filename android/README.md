@@ -26,11 +26,52 @@ Android 앱 ──HTTP(JWT)──▶ backend :8000 /api/v1 ──X-Internal-Toke
 | 빌드 | 주소 |
 |---|---|
 | debug | `http://10.0.2.2:8000` — 에뮬레이터에서 이 PC의 `127.0.0.1:8000`(백엔드)을 가리킴 |
-| release | `https://api.example.com` — 실제 배포 주소로 바꿔서 빌드 |
+| release | 환경 변수 `NABI_BASE_URL` (없으면 빈 값 = 서버 없이 폰에서만 동작) |
 
 USB로 연결한 실제 폰에서 debug 빌드를 쓰려면 `DEFAULT_BASE_URL`을 `http://127.0.0.1:8000`으로 바꿔 빌드하고 PC에서 `adb reverse tcp:8000 tcp:8000`을 실행합니다.
 
 HTTP(비암호화) 연결은 **debug 빌드에서만** 허용됩니다 (`app/src/debug/res/xml/network_security_config.xml`). release 빌드는 HTTPS만 씁니다.
+
+### 서버가 없을 때: 폰에서 대신 처리
+
+서버에 연결되지 않으면(꺼짐·주소 없음·시간 초과) 앱이 **같은 요청을 폰 안에서 대신 처리**합니다 (`data/local/`). 화면 코드는 그대로이고, `ApiClient`가 서버와 같은 JSON을 폰에서 만들어 돌려줍니다.
+
+| 기능 | 서버 없을 때 |
+|---|---|
+| 로그인·회원가입 | 이 폰에서 한 번이라도 로그인/가입한 계정은 폰에 저장된 비밀번호 해시(PBKDF2)로 로그인. 폰에서만 만든 계정은 서버에 없음 |
+| 수면·행동 기록, 산책 | 폰에 저장. 서버가 켜져 있을 때 저장한 기록도 폰에 복사해 두어 분석에 씀 (서버로 다시 올리지는 않음) |
+| 상태 판단·중재 추천·미션·고양이 반응·추세 | 백엔드 규칙 엔진을 Kotlin으로 옮긴 것 (`LocalRules.kt`: baseline·risk·intervention·trend와 같은 임계값) |
+| 대화 | 위기 문장 → 고정 안내(109 등). 약·진단 질문 → 고정 문장. 그 외 → **기기 내 AI**가 공감 한 문장 + 승인된 중재 안내문(고정). 모델이 없으면 서버 fallback과 같은 고정 문장 |
+
+- 한 번 연결이 실패하면 30초 동안은 서버를 다시 기다리지 않고 바로 폰에서 처리합니다.
+- 폰에서 로그인한 세션(`local:` 토큰)은 로그아웃할 때까지 폰에서만 동작합니다. 서버 데이터와 자동 동기화는 하지 않습니다.
+- 대화 중 폰에서 답하면 "서버에 연결되지 않아 폰에서 답하고 있어요." 안내가 한 번 표시됩니다.
+
+**기기 내 AI (선택)** — 마이페이지 › 나비 및 앱 설정 › 기기 내 AI에서 받습니다.
+
+- 모델: [Gemma 4 E2B-it (LiteRT-LM)](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm), 약 2.5GB, Apache-2.0, 로그인 없이 Hugging Face에서 시스템 다운로드로 받음. 실행 시 메모리 약 1.5GB (4GB 이상 폰 권장), CPU로 실행.
+- 런타임: `com.google.ai.edge.litertlm:litertlm-android:0.19.1` (0.20부터는 Java 25 바이트코드라 현재 AGP로 빌드 불가).
+- Qwen3 0.6B/1.7B도 시험했지만 한국어 문장이 깨져서(역할 혼동, 이상한 문장) 쓰지 않습니다.
+- 모델은 **공감 한 문장만** 만들고, 안내 내용·약/진단·위기 답변은 모두 고정 문장입니다. 출력은 서버의 안전성 검사(약·진단·수면 제한·술·과장 표현)와 같은 규칙으로 다시 검사하고, 걸리면 고정 문장을 씁니다.
+- 에뮬레이터 테스트 (debug 빌드): 모델을 직접 넣고 자체 점검 실행
+  ```powershell
+  adb push gemma-4-E2B-it.litertlm /sdcard/Android/data/com.cbnu.nabi/files/models/
+  adb shell am broadcast -n com.cbnu.nabi/.debug.OfflineSelfTestReceiver --es message "'잠이 안 와|안녕'"
+  adb logcat -s NabiSelfTest
+  ```
+
+### APK 받기 (GitHub Releases)
+
+저장소의 **Releases**에서 `NABI-vX.Y.Z.apk`를 받아 설치합니다. `v`로 시작하는 태그를 push하면 GitHub Actions(`.github/workflows/android-release.yml`)가 release APK를 만들어 올립니다.
+
+```powershell
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+- release APK의 서버 주소는 저장소 변수 `NABI_BASE_URL`(HTTPS)입니다. 비어 있으면 서버 없이 폰에서만 동작합니다.
+- 서명: 저장소 secret `NABI_KEYSTORE_BASE64`·`NABI_KEYSTORE_PASSWORD`·`NABI_KEY_ALIAS`·`NABI_KEY_PASSWORD`가 있으면 그 키로, 없으면 빌드마다 새 debug 키로 서명합니다 (이 경우 새 버전을 설치하기 전에 이전 앱을 지워야 함).
+- 로컬 빌드: `cd android; ./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`. JDK 17 또는 21 필요.
 
 ### 언어
 
@@ -112,7 +153,12 @@ android/
 ├── app/build.gradle.kts            DEFAULT_BASE_URL (debug/release)
 └── app/src/main/java/com/cbnu/nabi/
     ├── data/
-    │   ├── ApiClient.kt            /api/v1 호출 (HttpURLConnection + org.json, 외부 라이브러리 없음)
+    │   ├── ApiClient.kt            /api/v1 호출 (HttpURLConnection + org.json). 서버 연결 실패 시 data/local로 대체
+    │   ├── local/
+    │   │   ├── LocalBackend.kt     서버가 없을 때 /api/v1 라우트를 폰에서 처리 (같은 JSON)
+    │   │   ├── LocalRules.kt       백엔드 규칙 엔진의 Kotlin 이식 (baseline·risk·중재·대화 안전 규칙)
+    │   │   ├── LocalStore.kt       폰 저장소 (계정 해시, 기록, 미션, 대화)
+    │   │   └── LocalLlm.kt         기기 내 AI (LiteRT-LM, 모델 다운로드·추론)
     │   ├── Models.kt               응답 모델, CatAction enum, 한글 라벨
     │   └── Prefs.kt                JWT, conversation_id, 친밀도 (서버 주소는 빌드 설정값)
     ├── alarm/
@@ -142,7 +188,7 @@ android/
 
 ## 참고
 
-- AGP 8.5.2 / Kotlin 1.9.24 / Gradle 8.7, minSdk 26, targetSdk 34. Mochi와 같은 버전이며 외부 라이브러리가 없습니다.
+- AGP 8.5.2 / Kotlin 2.4.21 / Gradle 8.7, minSdk 26, targetSdk 34, JDK 17 또는 21로 빌드 (Kotlin은 litertlm-android 때문에 1.9.24에서 올림).
 - Android 12 이상에서는 고양이가 살짝(80%) 반투명합니다. 고양이 주변을 눌러도 아래 앱이 반응하게 하려는 값입니다 (Mochi와 동일).
 - 삼성 등 일부 기기는 배터리 최적화로 서비스를 종료할 수 있습니다. 설정 → 애플리케이션 → 나비 → 배터리 → 제한 없음.
 - JWT는 개발 편의상 일반 SharedPreferences에 저장합니다. 출시 전에는 EncryptedSharedPreferences/Keystore로 옮겨야 합니다.

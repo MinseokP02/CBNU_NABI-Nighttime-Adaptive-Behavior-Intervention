@@ -49,6 +49,8 @@ class ChatActivity : Activity() {
     /** Opened from the tutorial (꾹 누르기): show the chat, but nothing can be typed or sent. */
     private var preview = false
     private var lateNight = false
+    /** Shown once per screen when a reply came from the phone instead of the server. */
+    private var offlineNoted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -325,6 +327,10 @@ class ChatActivity : Activity() {
             r.onSuccess { reply ->
                 val crisis = reply.safetyStatus == "CRISIS"
                 thinking.text = reply.reply
+                if (reply.source.startsWith("device") && !offlineNoted) {
+                    offlineNoted = true
+                    addSystem(tr(R.string.answering_on_this_phone))
+                }
                 if (crisis) styleBubble(thinking, fromUser = false, crisis = true)
                 // A crisis reply must stay calm: never play a playful animation with it.
                 CatPresence.react(this, if (crisis) CatAction.COMFORT else reply.action, reply.reply)

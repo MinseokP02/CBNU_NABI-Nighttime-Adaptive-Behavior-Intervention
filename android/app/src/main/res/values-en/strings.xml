@@ -650,4 +650,15 @@
     <string name="your_sleep_status_will_appear_once">"Your sleep status will appear once more records are collected."</string>
     <string name="your_target_times_kept_separately_from">"Your target times, kept separately from your sleep records."</string>
     <string name="zzz_purr">"Zzz… purr…"</string>
+    <!-- On-device fallback (data/local) -->
+    <string name="on_device_ai">On-device AI</string>
+    <string name="on_device_ai_not_downloaded">Answers on the phone when the server is down · Get the model (~2.5 GB)</string>
+    <string name="on_device_ai_downloading">Downloading the model %1$d%%</string>
+    <string name="on_device_ai_ready">Ready · answers on the phone when the server is down</string>
+    <string name="on_device_ai_failed">Download failed · tap to try again</string>
+    <string name="on_device_ai_download_body">This downloads about 2.5 GB (Wi-Fi recommended; phones with 4 GB+ RAM). Nabi uses it to answer on your phone only when the server can\'t be reached. Without it, Nabi still answers with set sentences.</string>
+    <string name="on_device_ai_ready_body">Nabi answers on your phone when the server can\'t be reached. Deleting it frees about 2.5 GB.</string>
+    <string name="download">Download</string>
+    <string name="delete">Delete</string>
+    <string name="answering_on_this_phone">Can\'t reach the server, so Nabi is answering on this phone.</string>
 </resources>
